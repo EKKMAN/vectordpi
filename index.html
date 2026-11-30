@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VectorDPI — Flick Aim &amp; Mouse DPI Finder</title>
+  <style>
+    /* ==========================================================================
+       LIGHTWEIGHT ARCADE DESIGN SYSTEM (ZERO BLUR / ZERO HEAVY SHADOWS)
+       ========================================================================== */
+    :root {
+      --bg-outer: #16181d;
+      --bg-arena: #26282e;
+      --bg-card: #1b1d22;
+      --bg-control: #23262d;
+      --bg-control-hover: #2c303a;
+
+      --border-subtle: #31353f;
+      --border-strong: #424754;
+
+      --text-main: #f3f5f8;
+      --text-dim: #9aa1b0;
+      --text-muted: #687080;
+
+      --red-target: #ff3b4e;
+      --cyan-accent: #00e5ff;
+      --green-start: #10b981;
+      --green-hover: #14cf91;
+      --amber-warn: #f59e0b;
+
+      --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app-wrap {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    /* ==========================================================================
+       MINIMAL TOP HUD BAR
+       ========================================================================== */
+    .hud-bar {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .red-square-icon {
+      width: 22px;
+      height: 22px;
+      background-color: var(--red-target);
+      border-radius: 5px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    /* Crisp white inner corner highlight */
+    .red-square-icon::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 6px;
+      height: 6px;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+    }
+
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .stat-pill-lbl {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .stat-pill-num {
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    .stat-pill-num.cyan {
+      color: var(--cyan-accent);
+    }
+
+    .stat-pill-num.low-time {
+      color: var(--red-target);
+    }
+
+    .menu-esc-btn {
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .menu-esc-btn:hover {
+      background-color: var(--bg-control-hover);
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    /* ==========================================================================
+       MEDIUM-DARK GRAY ARENA STAGE
+       ========================================================================== */
+    .arena-box {
+      flex: 1;
+      position: relative;
+      background-color: var(--bg-arena);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==========================================================================
+       CENTERED MAIN MENU & RESULTS OVERLAYS (NO BACKDROP BLUR FOR 60FPS)
+       ========================================================================== */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(22, 24, 29, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 20;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .arcade-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 540px;
+      padding: 22px 24px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 10px;
+    }
+
+    .hero-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hero-icon {
+      width: 34px;
+      height: 34px;
+      background-color: var(--red-target);
+      border-radius: 8px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .hero-icon::after {
+      content: '';
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: 9px;
+      height: 9px;
+      border-top: 2.5px solid #ffffff;
+      border-left: 2.5px solid #ffffff;
+    }
+
+    .hero-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .hero-sub {
+      font-size: 0.84rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .sound-pill-btn {
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 99px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sound-pill-btn.muted {
+      color: var(--text-muted);
+    }
+
+    /* Settings Groups */
+    .settings-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .setting-row {
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      margin-bottom: 7px;
+    }
+
+    .pill-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-opt {
+      flex: 1;
+      min-width: 52px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .pill-opt:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .pill-opt.active {
+      background-color: rgba(0, 229, 255, 0.14);
+      border-color: var(--cyan-accent);
+      color: var(--cyan-accent);
+    }
+
+    .pill-input {
+      width: 78px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 7px 8px;
+      text-align: center;
+      outline: none;
+    }
+
+    .pill-input:focus {
+      border-color: var(--cyan-accent);
+    }
+
+    /* Big Bold Green START Button */
+    .start-btn {
+      width: 100%;
+      background-color: var(--green-start);
+      color: #062218;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+
+    .start-btn:hover {
+      background-color: var(--green-hover);
+    }
+
+    .start-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* ==========================================================================
+       POST-ROUND RESULTS & DPI CALCULATOR CARD
+       ========================================================================== */
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .res-box {
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .res-box-lbl {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+    }
+
+    .res-box-val {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin-top: 3px;
+      color: var(--text-main);
+    }
+
+    .res-box-val.cyan {
+      color: var(--cyan-accent);
+    }
+
+    /* Highlighted Recommended DPI Card */
+    .dpi-rec-card {
+      background-color: #162228;
+      border: 1px solid var(--cyan-accent);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .dpi-rec-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .dpi-rec-title {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--cyan-accent);
+    }
+
+    .dpi-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background-color: rgba(16, 185, 129, 0.18);
+      color: var(--green-start);
+    }
+
+    .dpi-badge.lower {
+      background-color: rgba(255, 59, 78, 0.2);
+      color: #ff7a87;
+    }
+
+    .dpi-badge.raise {
+      background-color: rgba(245, 158, 11, 0.2);
+      color: var(--amber-warn);
+    }
+
+    .dpi-arrow-row {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--text-main);
+      margin-bottom: 5px;
+    }
+
+    .dpi-arrow-row span.rec {
+      color: var(--cyan-accent);
+    }
+
+    .dpi-explain {
+      font-size: 0.83rem;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    .results-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-play-again {
+      flex: 1.3;
+      background-color: var(--green-start);
+      color: #062218;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-play-again:hover {
+      background-color: var(--green-hover);
+    }
+
+    .btn-back-menu {
+      flex: 1;
+      background-color: var(--bg-control);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-back-menu:hover {
+      background-color: var(--bg-control-hover);
+    }
+
+    @media (max-width: 520px) {
+      .arcade-card {
+        padding: 16px;
+      }
+      .results-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .dpi-arrow-row {
+        font-size: 1.3rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <!-- ======================================================================
+         MINIMAL TOP PILL HUD BAR
+         ====================================================================== -->
+    <header class="hud-bar">
+      <div class="brand-box">
+        <div class="red-square-icon"></div>
+        <span class="brand-title">VectorDPI</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-pill-lbl">Time Left</span>
+          <span class="stat-pill-num" id="hud-time">30.0s</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-lbl">Hits</span>
+          <span class="stat-pill-num cyan" id="hud-hits">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-lbl">Avg Speed</span>
+          <span class="stat-pill-num" id="hud-avg">— ms</span>
+        </div>
+      </div>
+
+      <button class="menu-esc-btn" id="hud-menu-btn" title="Quit to Menu (ESC)">ESC / Menu</button>
+    </header>
+
+    <!-- ======================================================================
+         MAIN GRAY ARENA + OVERLAY CARDS
+         ====================================================================== -->
+    <main class="arena-box" id="arena-box">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- 1. MAIN MENU CARD -->
+      <div class="overlay-screen" id="menu-screen">
+        <div class="arcade-card">
+          <div class="card-header">
+            <div class="hero-brand">
+              <div class="hero-icon"></div>
+              <div>
+                <h1 class="hero-title">VectorDPI</h1>
+                <p class="hero-sub">Flick Aim &amp; Mouse DPI Finder</p>
+              </div>
+            </div>
+            <button class="sound-pill-btn" id="sound-toggle-btn">Sound: ON</button>
+          </div>
+
+          <div class="settings-stack">
+            <!-- Round Time -->
+            <div class="setting-row">
+              <span class="setting-label">Round Time</span>
+              <div class="pill-group" id="time-pills">
+                <button class="pill-opt" data-sec="15">15s</button>
+                <button class="pill-opt active" data-sec="30">30s</button>
+                <button class="pill-opt" data-sec="45">45s</button>
+                <button class="pill-opt" data-sec="60">60s</button>
+                <input type="number" class="pill-input" id="custom-time-input" min="5" max="300" placeholder="Custom" title="Custom seconds (5-300)" />
+              </div>
+            </div>
+
+            <!-- Target Size -->
+            <div class="setting-row">
+              <span class="setting-label">Target Size</span>
+              <div class="pill-group" id="size-pills">
+                <button class="pill-opt" data-size="28">Small (28px)</button>
+                <button class="pill-opt active" data-size="42">Medium (42px)</button>
+                <button class="pill-opt" data-size="58">Large (58px)</button>
+              </div>
+            </div>
+
+            <!-- Hit Style -->
+            <div class="setting-row">
+              <span class="setting-label">Hit Style</span>
+              <div class="pill-group" id="mode-pills">
+                <button class="pill-opt active" data-mode="hover">Hover (Drag-to-Hit)</button>
+                <button class="pill-opt" data-mode="click">Click to Hit</button>
+              </div>
+            </div>
+
+            <!-- Your Current DPI -->
+            <div class="setting-row">
+              <span class="setting-label">Your Current DPI</span>
+              <div class="pill-group" id="dpi-pills">
+                <button class="pill-opt" data-dpi="400">400</button>
+                <button class="pill-opt active" data-dpi="800">800</button>
+                <button class="pill-opt" data-dpi="1200">1200</button>
+                <button class="pill-opt" data-dpi="1600">1600</button>
+                <input type="number" class="pill-input" id="custom-dpi-input" min="100" max="25600" step="50" placeholder="Custom" title="Custom DPI" />
+              </div>
+            </div>
+          </div>
+
+          <button class="start-btn" id="start-btn">START</button>
+        </div>
+      </div>
+
+      <!-- 2. POST-ROUND RESULTS & DPI CALCULATOR CARD -->
+      <div class="overlay-screen hidden" id="results-screen">
+        <div class="arcade-card">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <div class="hero-brand">
+              <div class="hero-icon"></div>
+              <div>
+                <h2 class="hero-title" style="font-size: 1.25rem;">Round Results</h2>
+                <p class="hero-sub" id="results-subtitle">30s • Medium (42px) • Hover Mode</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Clear, Bold Stats -->
+          <div class="results-grid">
+            <div class="res-box">
+              <div class="res-box-lbl">Fastest Flick</div>
+              <div class="res-box-val cyan" id="res-fastest">— ms</div>
+            </div>
+            <div class="res-box">
+              <div class="res-box-lbl">Average Flick</div>
+              <div class="res-box-val" id="res-average">— ms</div>
+            </div>
+            <div class="res-box">
+              <div class="res-box-lbl">Path Efficiency</div>
+              <div class="res-box-val" id="res-efficiency">—%</div>
+            </div>
+            <div class="res-box">
+              <div class="res-box-lbl">Hits &amp; Misses</div>
+              <div class="res-box-val" id="res-hits-misses">0 / 0</div>
+            </div>
+          </div>
+
+          <!-- Highlighted Recommended DPI Card -->
+          <div class="dpi-rec-card">
+            <div class="dpi-rec-top">
+              <span class="dpi-rec-title">Your Recommended DPI</span>
+              <span class="dpi-badge" id="dpi-badge">SPOT ON</span>
+            </div>
+            <div class="dpi-arrow-row">
+              <span id="dpi-old-val">800</span> &rarr; <span class="rec" id="dpi-new-val">800 DPI</span>
+            </div>
+            <p class="dpi-explain" id="dpi-explain">
+              Your flick speed and stopping control are well balanced at your current sensitivity.
+            </p>
+          </div>
+
+          <!-- Two Clear Action Buttons -->
+          <div class="results-actions">
+            <button class="btn-play-again" id="play-again-btn">Play Again</button>
+            <button class="btn-back-menu" id="back-menu-btn">Back to Menu</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. CONFIGURATION & LIGHTWEIGHT ENGINE STATE
+       ========================================================================== */
+    const config = {
+      durationSec: 30,
+      targetSize: 42,
+      hitMode: 'hover', // 'hover' | 'click'
+      currentDpi: 800,
+      soundOn: true
+    };
+
+    const state = {
+      screen: 'menu', // 'menu' | 'playing' | 'results'
+      rafId: null,
+      startTime: 0,
+      endTime: 0,
+      hits: 0,
+      misses: 0,
+      missFlashAlpha: 0,
+
+      // Active Red Square Target
+      target: {
+        x: 0,
+        y: 0,
+        size: 42,
+        spawnTime: 0,
+        startX: 0,
+        startY: 0,
+        straightDist: 0,
+        actualDist: 0,
+        overshot: false,
+        prevDx: 0,
+        prevDy: 0,
+        reversals: 0
+      },
+
+      // Completed flick records
+      flicks: [],
+
+      // Cursor & lightweight visual FX pools (strictly capped for 60fps)
+      cursorX: null,
+      cursorY: null,
+      trail: [],     // Max 10 points
+      particles: []  // Max 6-8 fast fading squares per hit
+    };
+
+    /* ==========================================================================
+       2. CRISP WEB AUDIO API SOUND EFFECTS
+       ========================================================================== */
+    let audioCtx = null;
+
+    function playPopSound(isMiss = false) {
+      if (!config.soundOn) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (isMiss) {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(960, now + 0.045);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        }
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       3. 1X OPAQUE 2D CANVAS SETUP (CRITICAL FOR INTEL HD GRAPHICS 520)
+       ========================================================================== */
+    const arenaBox = document.getElementById('arena-box');
+    const canvas = document.getElementById('game-canvas');
+    // Opaque context ({ alpha: false }) avoids expensive alpha compositing
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    let viewW = 0;
+    let viewH = 0;
+
+    function syncCanvasSize() {
+      const rect = arenaBox.getBoundingClientRect();
+      // Strictly 1x CSS pixels (NEVER multiply by devicePixelRatio)
+      viewW = Math.max(100, Math.floor(rect.width));
+      viewH = Math.max(100, Math.floor(rect.height));
+      canvas.width = viewW;
+      canvas.height = viewH;
+
+      if (state.screen !== 'playing') {
+        drawStaticArena();
+      } else {
+        const pad = 20;
+        state.target.x = Math.min(Math.max(pad, state.target.x), Math.max(pad, viewW - state.target.size - pad));
+        state.target.y = Math.min(Math.max(pad, state.target.y), Math.max(pad, viewH - state.target.size - pad));
+      }
+    }
+
+    // Draw clean static gray arena when idle on menu/results (zero idle CPU/GPU usage)
+    function drawStaticArena() {
+      ctx.fillStyle = '#26282e';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      const cx = (viewW * 0.5) | 0;
+      const cy = (viewH * 0.5) | 0;
+      ctx.strokeStyle = '#31343d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, cy);
+      ctx.lineTo(cx + 28, cy);
+      ctx.moveTo(cx, cy - 28);
+      ctx.lineTo(cx, cy + 28);
+      ctx.stroke();
+    }
+
+    window.addEventListener('resize', syncCanvasSize);
+    syncCanvasSize();
+
+    /* ==========================================================================
+       4. TARGET SPAWNING & FLICK METRICS
+       ========================================================================== */
+    function spawnRedSquare(isFirst = false) {
+      const size = config.targetSize;
+      const pad = 28;
+      const minX = pad;
+      const maxX = Math.max(pad + 10, viewW - size - pad);
+      const minY = pad;
+      const maxY = Math.max(pad + 10, viewH - size - pad);
+
+      const refX = state.cursorX !== null ? state.cursorX : viewW * 0.5;
+      const refY = state.cursorY !== null ? state.cursorY : viewH * 0.5;
+      const minFlickDist = Math.min(140, Math.min(viewW, viewH) * 0.28);
+
+      let chosenX = minX;
+      let chosenY = minY;
+      let bestDist = -1;
+
+      for (let i = 0; i < 20; i++) {
+        const rx = minX + Math.random() * (maxX - minX);
+        const ry = minY + Math.random() * (maxY - minY);
+        const dist = Math.hypot(rx + size * 0.5 - refX, ry + size * 0.5 - refY);
+        if (dist >= minFlickDist) {
+          chosenX = rx;
+          chosenY = ry;
+          break;
+        }
+        if (dist > bestDist) {
+          bestDist = dist;
+          chosenX = rx;
+          chosenY = ry;
+        }
+      }
+
+      const straightDist = Math.max(1, Math.hypot(chosenX + size * 0.5 - refX, chosenY + size * 0.5 - refY));
+
+      state.target = {
+        x: chosenX,
+        y: chosenY,
+        size,
+        spawnTime: performance.now(),
+        startX: refX,
+        startY: refY,
+        straightDist,
+        actualDist: 0,
+        overshot: false,
+        prevDx: 0,
+        prevDy: 0,
+        reversals: 0
+      };
+    }
+
+    function pointInSquare(px, py, t, margin = 0) {
+      return (
+        px >= t.x - margin &&
+        px <= t.x + t.size + margin &&
+        py >= t.y - margin &&
+        py <= t.y + t.size + margin
+      );
+    }
+
+    function emitHitParticles(t) {
+      const cx = t.x + t.size * 0.5;
+      const cy = t.y + t.size * 0.5;
+      // Strictly 6 fast-fading tiny squares for potato-device smoothness
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.35;
+        const speed = 110 + Math.random() * 140;
+        state.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1.0
+        });
+      }
+      if (state.particles.length > 18) {
+        state.particles.splice(0, state.particles.length - 18);
+      }
+    }
+
+    function registerTargetHit() {
+      const now = performance.now();
+      const t = state.target;
+      const flickMs = Math.max(40, now - t.spawnTime);
+      const effectivePath = Math.max(t.straightDist, t.actualDist);
+      const efficiency = Math.min(100, (t.straightDist / effectivePath) * 100);
+      const didOvershoot = t.overshot || t.reversals >= 2 || efficiency < 76;
+
+      state.flicks.push({
+        flickMs,
+        efficiency,
+        didOvershoot,
+        straightDist: t.straightDist
+      });
+
+      state.hits++;
+      document.getElementById('hud-hits').textContent = state.hits;
+
+      const avgMs = state.flicks.reduce((sum, f) => sum + f.flickMs, 0) / state.flicks.length;
+      document.getElementById('hud-avg').textContent = `${Math.round(avgMs)} ms`;
+
+      emitHitParticles(t);
+      playPopSound(false);
+      spawnRedSquare(false);
+    }
+
+    /* ==========================================================================
+       5. POINTER INPUT HANDLERS
+       ========================================================================== */
+    function onPointerMove(clientX, clientY) {
+      const rect = arenaBox.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      if (state.cursorX !== null && state.cursorY !== null) {
+        const dx = x - state.cursorX;
+        const dy = y - state.cursorY;
+        const stepDist = Math.hypot(dx, dy);
+
+        if (stepDist > 0.5 && state.screen === 'playing') {
+          const t = state.target;
+          t.actualDist += stepDist;
+
+          // Detect sharp directional reversal (overshoot correction)
+          if (t.prevDx !== 0 || t.prevDy !== 0) {
+            const dot = dx * t.prevDx + dy * t.prevDy;
+            const mag = stepDist * Math.hypot(t.prevDx, t.prevDy);
+            if (mag > 0 && dot / mag < -0.4 && stepDist > 4) {
+              t.reversals++;
+            }
+          }
+          t.prevDx = dx;
+          t.prevDy = dy;
+
+          // In Click mode, passing straight through the square without clicking flags overshoot
+          if (config.hitMode === 'click' && pointInSquare(x, y, t, 2)) {
+            t.overshot = true;
+          }
+        }
+      }
+
+      state.cursorX = x;
+      state.cursorY = y;
+
+      if (state.screen === 'playing') {
+        state.trail.push({ x, y });
+        // Capped strictly at 10 points
+        if (state.trail.length > 10) {
+          state.trail.shift();
+        }
+
+        if (config.hitMode === 'hover' && pointInSquare(x, y, state.target, 0)) {
+          registerTargetHit();
+        }
+      }
+    }
+
+    arenaBox.addEventListener('pointermove', (e) => {
+      onPointerMove(e.clientX, e.clientY);
+    });
+
+    arenaBox.addEventListener('pointerdown', (e) => {
+      onPointerMove(e.clientX, e.clientY);
+      if (state.screen !== 'playing') return;
+
+      if (config.hitMode === 'click') {
+        if (pointInSquare(state.cursorX, state.cursorY, state.target, 2)) {
+          registerTargetHit();
+        } else {
+          state.misses++;
+          state.missFlashAlpha = 0.22;
+          playPopSound(true);
+        }
+      }
+    });
+
+    /* ==========================================================================
+       6. ROUND LIFECYCLE (INSTANT START / FINISH / BACK TO MENU)
+       ========================================================================== */
+    function startRoundImmediately() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+
+      syncCanvasSize();
+      state.screen = 'playing';
+      state.startTime = performance.now();
+      state.endTime = state.startTime + config.durationSec * 1000;
+      state.hits = 0;
+      state.misses = 0;
+      state.missFlashAlpha = 0;
+      state.flicks = [];
+      state.trail = [];
+      state.particles = [];
+
+      document.getElementById('hud-time').textContent = `${config.durationSec.toFixed(1)}s`;
+      document.getElementById('hud-time').classList.remove('low-time');
+      document.getElementById('hud-hits').textContent = '0';
+      document.getElementById('hud-avg').textContent = '— ms';
+
+      document.getElementById('menu-screen').classList.add('hidden');
+      document.getElementById('results-screen').classList.add('hidden');
+
+      spawnRedSquare(true);
+      lastTickTime = performance.now();
+      state.rafId = requestAnimationFrame(gameLoop);
+    }
+
+    function returnToMainMenu() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      state.screen = 'menu';
+      document.getElementById('results-screen').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+      document.getElementById('hud-time').textContent = `${config.durationSec.toFixed(1)}s`;
+      document.getElementById('hud-time').classList.remove('low-time');
+      document.getElementById('hud-hits').textContent = '0';
+      document.getElementById('hud-avg').textContent = '— ms';
+      drawStaticArena();
+    }
+
+    function finishRoundAndShowResults() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      state.screen = 'results';
+      document.getElementById('hud-time').textContent = '0.0s';
+      document.getElementById('hud-time').classList.remove('low-time');
+      drawStaticArena();
+
+      const sizeLabel = config.targetSize === 28 ? 'Small (28px)' : config.targetSize === 58 ? 'Large (58px)' : 'Medium (42px)';
+      const modeLabel = config.hitMode === 'hover' ? 'Hover Mode' : 'Click Mode';
+      document.getElementById('results-subtitle').textContent = `${config.durationSec}s • ${sizeLabel} • ${modeLabel}`;
+
+      const flicks = state.flicks;
+      const baseDpi = Math.max(100, Math.min(25600, parseInt(config.currentDpi, 10) || 800));
+      document.getElementById('dpi-old-val').textContent = baseDpi;
+
+      if (flicks.length === 0) {
+        document.getElementById('res-fastest').textContent = '— ms';
+        document.getElementById('res-average').textContent = '— ms';
+        document.getElementById('res-efficiency').textContent = '—%';
+        document.getElementById('res-hits-misses').textContent = `0 / ${state.misses}`;
+
+        const badge = document.getElementById('dpi-badge');
+        badge.textContent = 'NO HITS';
+        badge.className = 'dpi-badge';
+        document.getElementById('dpi-new-val').textContent = `${baseDpi} DPI`;
+        document.getElementById('dpi-explain').textContent =
+          'Hit a few red squares during the timer so VectorDPI can measure your flick speed and path accuracy.';
+      } else {
+        const fastestMs = Math.min(...flicks.map(f => f.flickMs));
+        const avgMs = flicks.reduce((s, f) => s + f.flickMs, 0) / flicks.length;
+        const avgEff = flicks.reduce((s, f) => s + f.efficiency, 0) / flicks.length;
+        const overshootCount = flicks.filter(f => f.didOvershoot).length;
+        const overshootRate = overshootCount / flicks.length;
+
+        document.getElementById('res-fastest').textContent = `${Math.round(fastestMs)} ms`;
+        document.getElementById('res-average').textContent = `${Math.round(avgMs)} ms`;
+        document.getElementById('res-efficiency').textContent = `${Math.round(avgEff)}%`;
+        document.getElementById('res-hits-misses').textContent = `${state.hits} / ${state.misses}`;
+
+        // DPI Recommendation Formula (rounded to nearest 50 DPI)
+        let factor = 1.0;
+        const badge = document.getElementById('dpi-badge');
+        let explainText = '';
+
+        if (overshootRate >= 0.28 || avgEff < 78) {
+          // Overshooting or curving past targets -> Lower DPI
+          const drop = Math.min(0.22, 0.08 + overshootRate * 0.22);
+          factor = 1.0 - drop;
+          badge.textContent = 'LOWER DPI — Overshooting targets';
+          badge.className = 'dpi-badge lower';
+          explainText = `Your cursor curved or overshot past ${Math.round(overshootRate * 100)}% of targets (${Math.round(avgEff)}% straight-line efficiency), so lowering your DPI will help you stop cleanly inside the square.`;
+        } else if (avgMs > 520 && overshootRate <= 0.18) {
+          // Clean pathing but slow cross-screen travel -> Raise DPI
+          const boost = Math.min(0.22, 0.08 + (avgMs - 480) / 2200);
+          factor = 1.0 + boost;
+          badge.textContent = 'RAISE DPI — Flicks are sluggish/undershooting';
+          badge.className = 'dpi-badge raise';
+          explainText = `Your cursor path was accurate (${Math.round(avgEff)}% efficiency) with very little overshoot, so raising your DPI will speed up your ${Math.round(avgMs)}ms average flicks.`;
+        } else {
+          // Balanced speed & control
+          factor = 1.0;
+          badge.textContent = 'SPOT ON — Keep your current DPI';
+          badge.className = 'dpi-badge';
+          explainText = `Your ${Math.round(avgMs)}ms average flick speed and ${Math.round(avgEff)}% path efficiency show strong control at ${baseDpi} DPI.`;
+        }
+
+        const recommendedDpi = Math.max(100, Math.round((baseDpi * factor) / 50) * 50);
+        document.getElementById('dpi-new-val').textContent = `${recommendedDpi} DPI`;
+        document.getElementById('dpi-explain').textContent = explainText;
+      }
+
+      document.getElementById('results-screen').classList.remove('hidden');
+    }
+
+    /* ==========================================================================
+       7. FAST 60FPS GAME RENDER LOOP (ONLY RUNS DURING ACTIVE PLAY)
+       ========================================================================== */
+    let lastTickTime = 0;
+
+    function gameLoop(now) {
+      if (state.screen !== 'playing') return;
+
+      const dt = Math.min(0.05, (now - lastTickTime) / 1000);
+      lastTickTime = now;
+
+      const remainingMs = state.endTime - now;
+      if (remainingMs <= 0) {
+        finishRoundAndShowResults();
+        return;
+      }
+
+      const remainingSec = remainingMs / 1000;
+      const timeEl = document.getElementById('hud-time');
+      timeEl.textContent = `${remainingSec.toFixed(1)}s`;
+      timeEl.classList.toggle('low-time', remainingSec <= 5.0);
+
+      // 1. Solid medium-dark gray arena background
+      ctx.fillStyle = '#26282e';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Subtle miss flash in Click Mode
+      if (state.missFlashAlpha > 0.01) {
+        ctx.fillStyle = `rgba(255, 59, 78, ${state.missFlashAlpha})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+        state.missFlashAlpha *= 0.85;
+      }
+
+      // 2. Subtle minimal center crosshair lines
+      const cx = (viewW * 0.5) | 0;
+      const cy = (viewH * 0.5) | 0;
+      ctx.strokeStyle = '#31343d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, cy);
+      ctx.lineTo(cx + 28, cy);
+      ctx.moveTo(cx, cy - 28);
+      ctx.lineTo(cx, cy + 28);
+      ctx.stroke();
+
+      // 3. Lightweight 10-point cyan cursor trail
+      if (state.trail.length > 1) {
+        for (let i = 1; i < state.trail.length; i++) {
+          const p0 = state.trail[i - 1];
+          const p1 = state.trail[i];
+          const alpha = (i / state.trail.length) * 0.45;
+          ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      // 4. Tiny fast-fading hit burst squares (max 6 per hit)
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 4.2;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(255, 59, 78, ${p.life})`;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+
+      // 5. Punchy Crimson-Red Square Target with 120ms pop-in scale & white inner corner
+      const t = state.target;
+      const ageMs = now - t.spawnTime;
+      const popScale = ageMs < 120 ? 0.65 + 0.35 * (ageMs / 120) : 1.0;
+
+      const drawSize = t.size * popScale;
+      const drawX = t.x + (t.size - drawSize) * 0.5;
+      const drawY = t.y + (t.size - drawSize) * 0.5;
+
+      ctx.fillStyle = '#ff3b4e';
+      ctx.fillRect(drawX, drawY, drawSize, drawSize);
+
+      // Bright white inner top-left corner highlight
+      const pad = Math.max(3, drawSize * 0.12);
+      const cornerLen = Math.max(5, drawSize * 0.22);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(drawX + pad, drawY + pad + cornerLen);
+      ctx.lineTo(drawX + pad, drawY + pad);
+      ctx.lineTo(drawX + pad + cornerLen, drawY + pad);
+      ctx.stroke();
+
+      state.rafId = requestAnimationFrame(gameLoop);
+    }
+
+    /* ==========================================================================
+       8. MENU PILL SELECTORS & BUTTON WIRING
+       ========================================================================== */
+    // Round Time Pills
+    document.querySelectorAll('#time-pills .pill-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#time-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('custom-time-input').value = '';
+        config.durationSec = parseInt(btn.dataset.sec, 10);
+        document.getElementById('hud-time').textContent = `${config.durationSec.toFixed(1)}s`;
+      });
+    });
+
+    document.getElementById('custom-time-input').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      if (val >= 5 && val <= 300) {
+        document.querySelectorAll('#time-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        config.durationSec = val;
+        document.getElementById('hud-time').textContent = `${config.durationSec.toFixed(1)}s`;
+      }
+    });
+
+    // Target Size Pills
+    document.querySelectorAll('#size-pills .pill-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#size-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        config.targetSize = parseInt(btn.dataset.size, 10);
+      });
+    });
+
+    // Hit Style Pills
+    document.querySelectorAll('#mode-pills .pill-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#mode-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        config.hitMode = btn.dataset.mode;
+      });
+    });
+
+    // Current DPI Pills
+    document.querySelectorAll('#dpi-pills .pill-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#dpi-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('custom-dpi-input').value = '';
+        config.currentDpi = parseInt(btn.dataset.dpi, 10);
+      });
+    });
+
+    document.getElementById('custom-dpi-input').addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      if (val >= 100 && val <= 25600) {
+        document.querySelectorAll('#dpi-pills .pill-opt').forEach(b => b.classList.remove('active'));
+        config.currentDpi = val;
+      }
+    });
+
+    // Sound Toggle
+    document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+      config.soundOn = !config.soundOn;
+      e.currentTarget.textContent = config.soundOn ? 'Sound: ON' : 'Sound: OFF';
+      e.currentTarget.classList.toggle('muted', !config.soundOn);
+    });
+
+    // Primary Action Buttons
+    document.getElementById('start-btn').addEventListener('click', startRoundImmediately);
+    document.getElementById('play-again-btn').addEventListener('click', startRoundImmediately);
+    document.getElementById('back-menu-btn').addEventListener('click', returnToMainMenu);
+    document.getElementById('hud-menu-btn').addEventListener('click', returnToMainMenu);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.screen !== 'menu') {
+        returnToMainMenu();
+      }
+    });
+  </script>
+</body>
+</html>
